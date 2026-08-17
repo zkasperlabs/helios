@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use alloy::primitives::B256;
+use alloy::rpc::types::Block;
 use eyre::{eyre, Result};
+use helios_core::consensus::Consensus;
 use reqwest::{IntoUrl, Url};
 
 use helios_consensus_core::consensus_spec::MainnetConsensusSpec;
@@ -24,6 +26,7 @@ use crate::database::FileDB;
 use crate::database::{ConfigDB, Database};
 use crate::rpc::http_rpc::HttpRpc;
 use crate::spec::Ethereum;
+use crate::zkasper::{HybridConsensusClient, ZkasperConfig};
 use crate::EthereumClient;
 
 pub struct EthereumClientBuilder<DB: Database> {
@@ -40,6 +43,7 @@ pub struct EthereumClientBuilder<DB: Database> {
     fallback: Option<Url>,
     load_external_fallback: bool,
     strict_checkpoint_age: bool,
+    zkasper: Option<ZkasperConfig>,
     phantom: PhantomData<DB>,
 }
 
@@ -59,6 +63,7 @@ impl<DB: Database> Default for EthereumClientBuilder<DB> {
             fallback: None,
             load_external_fallback: false,
             strict_checkpoint_age: false,
+            zkasper: None,
             phantom: PhantomData,
         }
     }
@@ -139,6 +144,16 @@ impl<DB: Database> EthereumClientBuilder<DB> {
 
     pub fn strict_checkpoint_age(mut self) -> Self {
         self.strict_checkpoint_age = true;
+        self
+    }
+
+    /// Run in hybrid mode: sync committee for the optimistic head, zkasper
+    /// proofs for finality.
+    ///
+    /// Without this the client is stock Helios and `finalized` comes from the
+    /// sync committee.
+    pub fn zkasper(mut self, config: ZkasperConfig) -> Self {
+        self.zkasper = Some(config);
         self
     }
 
@@ -253,11 +268,41 @@ impl<DB: Database> EthereumClientBuilder<DB> {
         };
 
         let config = Arc::new(config);
+
+        if let Some(zkasper) = self.zkasper {
+            let consensus = HybridConsensusClient::<MainnetConsensusSpec, HttpRpc, DB>::new(
+                &config.consensus_rpc,
+                config.clone(),
+                zkasper,
+            )?;
+            return assemble(
+                consensus,
+                config,
+                #[cfg(not(target_arch = "wasm32"))]
+                rpc_address,
+            );
+        }
+
         let consensus = ConsensusClient::<MainnetConsensusSpec, HttpRpc, DB>::new(
             &config.consensus_rpc,
             config.clone(),
         )?;
+        assemble(
+            consensus,
+            config,
+            #[cfg(not(target_arch = "wasm32"))]
+            rpc_address,
+        )
+    }
+}
 
+/// Attach an execution provider to a consensus client and build the node.
+fn assemble<C: Consensus<Block>>(
+    consensus: C,
+    config: Arc<Config>,
+    #[cfg(not(target_arch = "wasm32"))] rpc_address: Option<SocketAddr>,
+) -> Result<EthereumClient> {
+    {
         if let Some(verifiable_api) = &config.verifiable_api {
             let block_provider = BlockCache::<Ethereum>::new();
             // Create EIP-2935 historical block provider

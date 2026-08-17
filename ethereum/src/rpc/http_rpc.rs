@@ -147,6 +147,16 @@ impl<S: ConsensusSpec> ConsensusRpc<S> for HttpRpc {
         Ok(res.data.message)
     }
 
+    async fn get_block_by_root(&self, root: B256) -> Result<BeaconBlock<S>> {
+        let req = format!("{}/eth/v2/beacon/blocks/0x{}", self.rpc, hex::encode(root));
+        let res: BeaconBlockResponse<S> = self
+            .get(&req)
+            .await
+            .map_err(|e| RpcError::new("blocks_by_root", e))?;
+
+        Ok(res.data.message)
+    }
+
     async fn chain_id(&self) -> Result<u64> {
         let req = format!("{}/eth/v1/config/spec", self.rpc);
         let res: SpecResponse = self.get(&req).await.map_err(|e| RpcError::new("spec", e))?;

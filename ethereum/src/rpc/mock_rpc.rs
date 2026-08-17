@@ -73,6 +73,15 @@ impl<S: ConsensusSpec> ConsensusRpc<S> for MockRpc {
         Ok(block.data.message)
     }
 
+    async fn get_block_by_root(&self, root: B256) -> Result<BeaconBlock<S>> {
+        let path = self
+            .testdata
+            .join(format!("blocks_by_root/0x{}.json", hex::encode(root)));
+        let res = read_to_string(path)?;
+        let block: BeaconBlockResponse<S> = serde_json::from_str(&res)?;
+        Ok(block.data.message)
+    }
+
     async fn chain_id(&self) -> Result<u64> {
         eyre::bail!("not implemented")
     }

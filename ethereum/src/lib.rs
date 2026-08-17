@@ -8,6 +8,7 @@ pub mod database;
 pub(crate) mod evm;
 pub mod rpc;
 pub mod spec;
+pub mod zkasper;
 
 mod constants;
 
