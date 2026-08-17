@@ -55,3 +55,11 @@ dirs = "5.0.1"
 
 [target.wasm32-unknown-unknown.dependencies]
 parking_lot = { version = "0.12.2" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[[example]]
+name = "zkasper_demo"
+path = "examples/zkasper_demo.rs"

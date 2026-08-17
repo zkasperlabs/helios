@@ -468,7 +468,9 @@ mod tests {
         let err = s
             .apply_bootstrap(&ZiskProof::default(), acc(100, root(0xbb)), root(0xaa))
             .unwrap_err();
-        assert!(err.to_string().contains("does not match the trusted checkpoint"));
+        assert!(err
+            .to_string()
+            .contains("does not match the trusted checkpoint"));
         assert!(!s.is_bootstrapped());
     }
 
@@ -499,7 +501,11 @@ mod tests {
         words[2] = 999;
         let mut s = store();
         let err = s
-            .apply_bootstrap(&ZiskProof::from_words(words), acc(100, root(0xaa)), root(0xaa))
+            .apply_bootstrap(
+                &ZiskProof::from_words(words),
+                acc(100, root(0xaa)),
+                root(0xaa),
+            )
             .unwrap_err();
         assert!(err.to_string().contains("program vk mismatch"));
     }
@@ -525,7 +531,11 @@ mod tests {
             .apply_finalization(&ZiskProof::default(), fin(105, root(0xf0), root(0xdd)))
             .unwrap();
         assert_eq!(outcome, Finalized::Unconfirmed);
-        assert_eq!(s.finalized_root(), None, "unconfirmed root must not be served");
+        assert_eq!(
+            s.finalized_root(),
+            None,
+            "unconfirmed root must not be served"
+        );
         assert_eq!(s.unconfirmed_epochs(), vec![101]);
     }
 
